@@ -441,6 +441,54 @@ extension XPCHelperClient {
         }
     }
 
+    // MARK: - Face Unlock
+
+    /// Verifies the login password in the helper and stores it there. False if wrong or unavailable.
+    func saveFaceUnlockPassword(_ password: String) async -> Bool {
+        do {
+            let service = ensureRemoteService()
+            return try await service.withContinuation { service, continuation in
+                service.saveFaceUnlockPassword(password) { continuation.resume(returning: $0) }
+            }
+        } catch {
+            lastError = .transport(underlying: error)
+            return false
+        }
+    }
+
+    func hasFaceUnlockPassword() async -> Bool {
+        do {
+            let service = ensureRemoteService()
+            return try await service.withContinuation { service, continuation in
+                service.hasFaceUnlockPassword { continuation.resume(returning: $0) }
+            }
+        } catch {
+            lastError = .transport(underlying: error)
+            return false
+        }
+    }
+
+    func deleteFaceUnlockPassword() async {
+        do {
+            try await ensureRemoteService().withService { $0.deleteFaceUnlockPassword() }
+        } catch {
+            lastError = .transport(underlying: error)
+        }
+    }
+
+    /// Asks the helper to type the stored password. It refuses unless the screen is locked.
+    func performFaceUnlock() async -> Bool {
+        do {
+            let service = ensureRemoteService()
+            return try await service.withContinuation { service, continuation in
+                service.performFaceUnlock { continuation.resume(returning: $0) }
+            }
+        } catch {
+            lastError = .transport(underlying: error)
+            return false
+        }
+    }
+
     nonisolated func stopNotificationWatching() {
         Task {
             let service = await MainActor.run { ensureRemoteService() }

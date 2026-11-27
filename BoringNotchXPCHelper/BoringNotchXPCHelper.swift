@@ -169,6 +169,56 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
             Self.watcher.configureFilter(bundleIDs: Set(bundleIDs), allApps: allApps)
         }
     }
+
+    // MARK: - Face Unlock
+
+    private static let faceUnlockQueue = DispatchQueue(label: "BoringNotchXPCHelper.faceUnlock")
+
+    @objc func saveFaceUnlockPassword(_ password: String, with reply: @escaping (Bool) -> Void) {
+        Self.faceUnlockQueue.async {
+            guard !password.isEmpty, FaceUnlockPassword.verify(password) else {
+                reply(false)
+                return
+            }
+            reply(FaceUnlockPassword.save(password))
+        }
+    }
+
+    @objc func hasFaceUnlockPassword(with reply: @escaping (Bool) -> Void) {
+        Self.faceUnlockQueue.async { reply(FaceUnlockPassword.exists()) }
+    }
+
+    @objc func deleteFaceUnlockPassword() {
+        Self.faceUnlockQueue.async { FaceUnlockPassword.delete() }
+    }
+
+    @objc func performFaceUnlock(with reply: @escaping (Bool) -> Void) {
+        Self.faceUnlockQueue.async {
+            // Never type the password anywhere but the lock screen.
+            guard FaceUnlockPassword.isScreenLocked() else {
+                NSLog("[boringNotch] Face Unlock: refused, the screen is not locked")
+                reply(false)
+                return
+            }
+            guard AXIsProcessTrusted() else {
+                NSLog("[boringNotch] Face Unlock: refused, Accessibility is not granted")
+                reply(false)
+                return
+            }
+            guard let password = FaceUnlockPassword.load() else {
+                reply(false)
+                return
+            }
+            FaceUnlockPassword.wakeDisplay()
+            usleep(600_000) // let the password field appear
+            guard FaceUnlockPassword.isScreenLocked() else {
+                reply(false)
+                return
+            }
+            FaceUnlockPassword.type(password)
+            reply(true)
+        }
+    }
     private class KeyboardBrightnessClient {
         private static let keyboardID: UInt64 = 1
         private var clientInstance: NSObject?
