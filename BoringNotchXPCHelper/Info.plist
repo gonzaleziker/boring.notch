@@ -12,6 +12,11 @@
 	<dict>
 		<key>ServiceType</key>
 		<string>Application</string>
+		<!-- Run in the user's GUI security session, like the app. Without it the helper can't
+		     see the window server (no lock-screen detection, no synthesized keystrokes for
+		     Face Unlock) and the Keychain refuses interaction. -->
+		<key>JoinExistingSession</key>
+		<true/>
 	</dict>
 </dict>
 </plist>
