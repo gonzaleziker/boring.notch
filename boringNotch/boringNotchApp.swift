@@ -195,16 +195,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     func onScreenLocked(_ notification: Notification) {
         windowManager.screenLocked()
+        FaceUnlockManager.shared.screenLocked()
     }
 
     @MainActor
     func onScreenUnlocked(_ notification: Notification) {
         windowManager.screenUnlocked()
+        FaceUnlockManager.shared.screenUnlocked()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         SettingsWindowController.shared.setCamera(camera)
         migrateDisplayModeIfNeeded()
+        FaceUnlockManager.shared.start()
 
         NotificationCenter.default.addObserver(
             self,
