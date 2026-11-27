@@ -181,20 +181,32 @@ final class FaceUnlockManager: ObservableObject {
         let password = cachedPassword ?? FaceUnlockPasswordStore.load()
         if password == nil { logger.error("No Face Unlock password in the Keychain") }
         Task {
-            let typed = if let password { await XPCHelperClient.shared.typeLockScreenPassword(password) } else { false }
-            guard self.scanGeneration == current, self.isLocked else { return }
-            if !typed {
-                logger.error("The password was not typed (Accessibility off, no password saved, or not locked)")
-                self.state = .notRecognized
-                self.resetToIdle(after: 2, generation: current)
+            guard let password else {
+                self.typingFailed(generation: current)
                 return
             }
-            // Still locked a while later: the password didn't work. Let the user type it.
-            try? await Task.sleep(for: .seconds(6))
+            // Burst first: the whole password lands at once, so it looks like Face Unlock alone opened the Mac.
+            guard await XPCHelperClient.shared.typeLockScreenPassword(password, burst: true) else {
+                self.typingFailed(generation: current)
+                return
+            }
+            try? await Task.sleep(for: .seconds(2.5))
+            guard self.scanGeneration == current, self.isLocked, self.state == .recognized else { return }
+            // Still locked: the field may not take multi-character key events. Type it key by key.
+            logger.info("Still locked after burst typing; typing key by key")
+            _ = await XPCHelperClient.shared.typeLockScreenPassword(password, burst: false)
+            try? await Task.sleep(for: .seconds(5))
             guard self.scanGeneration == current, self.isLocked, self.state == .recognized else { return }
             logger.error("Still locked after typing the password")
             self.state = .idle
         }
+    }
+
+    private func typingFailed(generation: Int) {
+        guard scanGeneration == generation, isLocked else { return }
+        logger.error("The password was not typed (Accessibility off, no password saved, or not locked)")
+        state = .notRecognized
+        resetToIdle(after: 2, generation: generation)
     }
 
     private func stopScan(newState: State) {

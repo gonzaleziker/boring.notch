@@ -65,7 +65,8 @@ final class BNLunarBrightnessEvent: NSObject, NSSecureCoding {
     /// Verifies `password` against the current macOS account.
     func verifyLoginPassword(_ password: String, with reply: @escaping (Bool) -> Void)
     /// Types `password` + Return, only while the screen is locked. Replies whether it typed.
-    func typeLockScreenPassword(_ password: String, with reply: @escaping (Bool) -> Void)
+    /// `burst` sends it in as few key events as possible so the dots don't visibly fill in.
+    func typeLockScreenPassword(_ password: String, burst: Bool, with reply: @escaping (Bool) -> Void)
 }
 
 @objc protocol BoringNotchXPCHelperDelegate {

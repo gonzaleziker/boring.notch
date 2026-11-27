@@ -182,7 +182,7 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
         }
     }
 
-    @objc func typeLockScreenPassword(_ password: String, with reply: @escaping (Bool) -> Void) {
+    @objc func typeLockScreenPassword(_ password: String, burst: Bool, with reply: @escaping (Bool) -> Void) {
         Self.faceUnlockQueue.async {
             // Never type the password anywhere but the lock screen.
             guard let evidence = FaceUnlockPassword.lockScreenEvidence() else {
@@ -202,7 +202,7 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
                 reply(false)
                 return
             }
-            FaceUnlockPassword.type(password)
+            FaceUnlockPassword.type(password, burst: burst)
             reply(true)
         }
     }

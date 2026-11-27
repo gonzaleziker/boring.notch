@@ -457,11 +457,11 @@ extension XPCHelperClient {
     }
 
     /// Asks the helper to type `password` on the lock screen. It refuses unless the screen is locked.
-    func typeLockScreenPassword(_ password: String) async -> Bool {
+    func typeLockScreenPassword(_ password: String, burst: Bool) async -> Bool {
         do {
             let service = ensureRemoteService()
             return try await service.withContinuation { service, continuation in
-                service.typeLockScreenPassword(password) { continuation.resume(returning: $0) }
+                service.typeLockScreenPassword(password, burst: burst) { continuation.resume(returning: $0) }
             }
         } catch {
             lastError = .transport(underlying: error)

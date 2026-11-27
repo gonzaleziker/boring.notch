@@ -60,20 +60,24 @@ enum FaceUnlockPassword {
     }
 
     /// Types `text` followed by Return. Needs Accessibility.
-    static func type(_ text: String) {
+    /// `burst`: up to 20 characters per key event, so the whole password lands in one frame and the
+    /// dots never visibly fill in. Otherwise one character per key event, like a person typing.
+    static func type(_ text: String, burst: Bool) {
         let source = CGEventSource(stateID: .hidSystemState)
-        for unit in text.utf16 {
-            var character = unit
+        let units = Array(text.utf16)
+        let chunkSize = burst ? 20 : 1
+        for start in stride(from: 0, to: units.count, by: chunkSize) {
+            var chunk = Array(units[start..<min(start + chunkSize, units.count)])
             for keyDown in [true, false] {
                 let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: keyDown)
-                event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
+                event?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
                 event?.post(tap: .cghidEventTap)
-                usleep(12_000)
+                usleep(burst ? 2_000 : 12_000)
             }
         }
         for keyDown in [true, false] {
             CGEvent(keyboardEventSource: source, virtualKey: 36, keyDown: keyDown)?.post(tap: .cghidEventTap)
-            usleep(12_000)
+            usleep(burst ? 2_000 : 12_000)
         }
     }
 }
