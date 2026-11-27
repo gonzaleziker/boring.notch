@@ -19,7 +19,7 @@ final class FaceUnlockSetupWindowController {
     private var window: NSWindow?
     private var model: FaceUnlockSetupModel?
 
-    func show(test: Bool = false) {
+    func show(test: Bool = false, passwordOnly: Bool = false) {
         if let window, window.isVisible {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -49,6 +49,7 @@ final class FaceUnlockSetupWindowController {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         if test { model.startTest() }
+        if passwordOnly { model.enterPasswordOnly() }
     }
 
     func close() {
@@ -288,7 +289,19 @@ final class FaceUnlockSetupModel: ObservableObject, @unchecked Sendable {
     func cancelScan() {
         stopCamera()
         firstPassPrints = []
+        passwordOnly = false
         step = .welcome
+    }
+
+    /// Keeps the face scans and only (re)saves the password, e.g. when the Keychain item is missing.
+    private var passwordOnly = false
+
+    func enterPasswordOnly() {
+        guard isEnrolled else { return }
+        passwordOnly = true
+        password = ""
+        error = nil
+        step = .password
     }
 
     // MARK: Password
@@ -310,7 +323,9 @@ final class FaceUnlockSetupModel: ObservableObject, @unchecked Sendable {
                     guard status == errSecSuccess else {
                         throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
                     }
-                    try FaceUnlockStore.save(FaceEnrollment(prints: prints, learned: [], threshold: threshold))
+                    if !passwordOnly {
+                        try FaceUnlockStore.save(FaceEnrollment(prints: prints, learned: [], threshold: threshold))
+                    }
                     Defaults[.faceUnlockEnabled] = true
                     NotificationCenter.default.post(name: .faceUnlockEnrollmentChanged, object: nil)
                 } catch {

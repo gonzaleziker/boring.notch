@@ -40,6 +40,11 @@ struct FaceUnlockSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if enrolledScans != nil && !hasPassword {
+                        Button("Enter Password…") {
+                            FaceUnlockSetupWindowController.shared.show(passwordOnly: true)
+                        }
+                    }
                     Button(isSetUp ? "Scan Again…" : "Set Up…") {
                         FaceUnlockSetupWindowController.shared.show()
                     }
@@ -120,7 +125,7 @@ struct FaceUnlockSettingsView: View {
 
     private var statusDetail: String {
         guard let enrolledScans else { return String(localized: "Look at your camera to unlock your Mac") }
-        if !hasPassword { return String(localized: "Your password is missing. Scan again to add it.") }
+        if !hasPassword { return String(localized: "Your Mac password is missing. Enter it to finish.") }
         if learnedScans > 0 {
             return String(localized: "\(enrolledScans) scans, plus \(learnedScans) learned from the lock screen")
         }
