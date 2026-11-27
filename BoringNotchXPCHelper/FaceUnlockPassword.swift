@@ -25,10 +25,23 @@ enum FaceUnlockPassword {
         }
     }
 
-    static func isScreenLocked() -> Bool {
-        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
-        return (session["CGSSessionScreenIsLocked"] as? Bool) == true
+    /// How the lock screen was detected, or nil if the screen doesn't look locked.
+    static func lockScreenEvidence() -> String? {
+        if let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+           (session["CGSSessionScreenIsLocked"] as? Bool) == true || (session["CGSSessionScreenIsLocked"] as? Int) == 1 {
+            return "session"
+        }
+        // Fallback: the lock screen is a shielding-level window owned by loginwindow.
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let shieldLevel = Int(CGShieldingWindowLevel())
+        if windows.contains(where: { ($0[kCGWindowOwnerName as String] as? String) == "loginwindow"
+            && ($0[kCGWindowLayer as String] as? Int ?? 0) >= shieldLevel }) {
+            return "loginwindow"
+        }
+        return nil
     }
+
+    static func isScreenLocked() -> Bool { lockScreenEvidence() != nil }
 
     static func wakeDisplay() {
         var id: IOPMAssertionID = 0

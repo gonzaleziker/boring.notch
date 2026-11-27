@@ -121,18 +121,40 @@ enum FaceUnlockPasswordStore {
         item[kSecValueData as String] = Data(password.utf8)
         item[kSecAttrLabel as String] = "Boring Notch Face Unlock"
         item[kSecAttrDescription as String] = "Typed on the lock screen when Face Unlock recognizes you"
-        return SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status == errSecDuplicateItem {
+            // The old item couldn't be deleted (saved by another build): overwrite its value instead.
+            return SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: Data(password.utf8)] as CFDictionary)
+        }
+        return status
     }
 
-    static func load() -> String? {
+    /// Reads the password. With `allowUI: false` it fails instead of showing a Keychain prompt,
+    /// which on the lock screen would be invisible and block until the user unlocks by hand.
+    static func load(allowUI: Bool = false) -> String? {
         var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
-            return nil
+        if !allowUI {
+            query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
         }
+        var result: CFTypeRef?
+        let status = withUserInteraction(allowUI) { SecItemCopyMatching(query as CFDictionary, &result) }
+        guard status == errSecSuccess, let data = result as? Data else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+
+    /// False when an item exists but this build can't read it without a prompt
+    /// (it was saved by a build with a different signature). Re-saving fixes it.
+    static var isReadableWithoutPrompt: Bool { load(allowUI: false) != nil }
+
+    /// File-based keychains ignore kSecUseAuthenticationUI for access-control prompts; this is the switch they honor.
+    private static func withUserInteraction(_ allowed: Bool, _ body: () -> OSStatus) -> OSStatus {
+        var previous: DarwinBoolean = true
+        SecKeychainGetUserInteractionAllowed(&previous)
+        SecKeychainSetUserInteractionAllowed(allowed)
+        defer { SecKeychainSetUserInteractionAllowed(previous.boolValue) }
+        return body()
     }
 
     static var exists: Bool {

@@ -8,6 +8,7 @@
 import AppKit
 import ApplicationServices
 import IOKit
+import os
 
 class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
     private weak var connection: NSXPCConnection?
@@ -173,6 +174,7 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
     // MARK: - Face Unlock
 
     private static let faceUnlockQueue = DispatchQueue(label: "BoringNotchXPCHelper.faceUnlock")
+    private static let faceUnlockLog = Logger(subsystem: "theboringteam.boringnotch", category: "FaceUnlock")
 
     @objc func verifyLoginPassword(_ password: String, with reply: @escaping (Bool) -> Void) {
         Self.faceUnlockQueue.async {
@@ -183,16 +185,17 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
     @objc func typeLockScreenPassword(_ password: String, with reply: @escaping (Bool) -> Void) {
         Self.faceUnlockQueue.async {
             // Never type the password anywhere but the lock screen.
-            guard FaceUnlockPassword.isScreenLocked() else {
-                NSLog("[boringNotch] Face Unlock: refused, the screen is not locked")
+            guard let evidence = FaceUnlockPassword.lockScreenEvidence() else {
+                Self.faceUnlockLog.error("Refused: the screen does not look locked")
                 reply(false)
                 return
             }
             guard AXIsProcessTrusted() else {
-                NSLog("[boringNotch] Face Unlock: refused, Accessibility is not granted")
+                Self.faceUnlockLog.error("Refused: Accessibility is not granted")
                 reply(false)
                 return
             }
+            Self.faceUnlockLog.info("Typing the password (lock detected via \(evidence, privacy: .public))")
             FaceUnlockPassword.wakeDisplay()
             usleep(600_000) // let the password field appear
             guard FaceUnlockPassword.isScreenLocked() else {
