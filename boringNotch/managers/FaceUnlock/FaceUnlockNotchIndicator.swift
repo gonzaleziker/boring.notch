@@ -25,16 +25,23 @@ final class FaceUnlockNotchIndicator {
 
     func start() {
         guard cancellable == nil else { return }
-        cancellable = FaceUnlockManager.shared.$state
+        let manager = FaceUnlockManager.shared
+        cancellable = manager.$state.combineLatest(manager.$faceInView)
+            .map { state, faceInView in Update(state: state, faceInView: faceInView) }
             .removeDuplicates()
-            .sink { [weak self] state in self?.update(for: state) }
+            .sink { [weak self] update in self?.update(for: update.state, faceInView: update.faceInView) }
     }
 
-    private func update(for state: FaceUnlockManager.State) {
+    private struct Update: Equatable {
+        let state: FaceUnlockManager.State
+        let faceInView: Bool
+    }
+
+    private func update(for state: FaceUnlockManager.State, faceInView: Bool) {
         guard Defaults[.faceUnlockShowInNotch] || state == .idle else { return }
         switch state {
         case .scanning:
-            show(.scanning)
+            show(faceInView ? .analyzing : .searching)
         case .recognized:
             show(.recognized)
         case .notRecognized:
@@ -110,7 +117,7 @@ final class FaceUnlockNotchIndicator {
 }
 
 final class FaceUnlockNotchModel: ObservableObject {
-    enum Phase { case hidden, scanning, recognized, notRecognized }
+    enum Phase { case hidden, searching, analyzing, recognized, notRecognized }
 
     @Published var phase: Phase = .hidden
     @Published var notchSize = CGSize(width: 185, height: 32)
@@ -146,56 +153,82 @@ struct FaceUnlockNotchView: View {
     }
 }
 
-/// Face ID–style glyph: four corner brackets around a simple face.
+/// Face ID–style glyph. Searching: a green face that blinks. Face found: the corners close into a
+/// spinning circle. Recognized: a checkmark inside the circle. Not recognized: red, with a shake.
 struct FaceIDGlyph: View {
     let phase: FaceUnlockNotchModel.Phase
     @State private var shake: CGFloat = 0
+    @State private var ring: CGFloat = 0          // 0 = corner brackets, 1 = closed circle
     @State private var checkProgress: CGFloat = 0
 
-    private var tint: Color {
-        switch phase {
-        case .recognized: Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
-        case .notRecognized: Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
-        default: .white
-        }
-    }
+    private static let green = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
+    private static let red = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
+    private var tint: Color { phase == .notRecognized ? Self.red : Self.green }
 
     var body: some View {
-        TimelineView(.animation(paused: phase != .scanning)) { timeline in
+        TimelineView(.animation(paused: phase != .searching && phase != .analyzing)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
+            let stroke = StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
             ZStack {
-                FaceIDCorners()
-                    .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                    .scaleEffect(phase == .scanning ? 1 + 0.05 * sin(t * 4) : (phase == .recognized ? 0.9 : 1))
+                // Brackets and face: shown while searching or when not recognized.
+                ZStack {
+                    FaceIDCorners().stroke(tint, style: stroke)
+                    FaceIDFace(lookX: 0, lookY: 0, frown: phase == .notRecognized)
+                        .stroke(tint, style: stroke)
+                        .padding(9)
+                }
+                .opacity(1 - ring)
+                .scaleEffect(1 - 0.18 * ring)
+                // Searching: blink like the iPhone glyph waiting for a face.
+                .opacity(phase == .searching ? 0.45 + 0.55 * (0.5 + 0.5 * cos(t * 2 * .pi * 0.9)) : 1)
 
+                // The corners close into a circle once a face is in view.
+                Circle()
+                    .trim(from: 0, to: ring)
+                    .stroke(tint.opacity(phase == .analyzing ? 0.35 : 1), style: stroke)
+                    .rotationEffect(.degrees(-90))
+                    .padding(3)
+                if phase == .analyzing {
+                    // A bright arc spins around the circle while the face is being checked.
+                    Circle()
+                        .trim(from: 0, to: 0.28)
+                        .stroke(tint, style: stroke)
+                        .rotationEffect(.radians(t * 2 * .pi * 1.1))
+                        .padding(3)
+                        .opacity(ring)
+                }
                 if phase == .recognized {
                     CheckmarkShape()
                         .trim(from: 0, to: checkProgress)
                         .stroke(tint, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
-                        .padding(13)
-                } else {
-                    FaceIDFace(lookX: phase == .scanning ? CGFloat(sin(t * 2.2)) : 0,
-                               lookY: phase == .scanning ? CGFloat(sin(t * 1.4 + 1)) * 0.6 : 0,
-                               frown: phase == .notRecognized)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                        .padding(9)
-                        .transition(.opacity)
+                        .padding(14)
                 }
             }
         }
         .offset(x: shake)
-        .animation(.easeInOut(duration: 0.25), value: phase)
-        .onAppear { if phase == .recognized { checkProgress = 1 } }
-        .onChange(of: phase) { _, newPhase in
-            switch newPhase {
-            case .recognized:
+        .onAppear { apply(phase, animated: false) }
+        .onChange(of: phase) { _, newPhase in apply(newPhase, animated: true) }
+    }
+
+    private func apply(_ phase: FaceUnlockNotchModel.Phase, animated: Bool) {
+        let target: CGFloat = (phase == .analyzing || phase == .recognized) ? 1 : 0
+        if animated {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { ring = target }
+        } else {
+            ring = target
+        }
+        switch phase {
+        case .recognized:
+            if animated {
                 checkProgress = 0
-                withAnimation(.easeOut(duration: 0.35).delay(0.1)) { checkProgress = 1 }
-            case .notRecognized:
-                shakeOnce()
-            default:
-                break
+                withAnimation(.easeOut(duration: 0.3).delay(0.15)) { checkProgress = 1 }
+            } else {
+                checkProgress = 1
             }
+        case .notRecognized:
+            if animated { shakeOnce() }
+        default:
+            break
         }
     }
 

@@ -35,6 +35,8 @@ final class FaceUnlockManager: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
+    /// True while scanning and exactly one face is in front of the camera (drives the notch animation).
+    @Published private(set) var faceInView = false
 
     private let camera = FaceUnlockCamera()
     /// Starting and stopping a capture session blocks, so it never runs on the main thread.
@@ -146,6 +148,12 @@ final class FaceUnlockManager: ObservableObject {
 
         let cameraID = Defaults[.faceUnlockCameraID]
         cameraControl.async { [camera] in
+            session.onFaceInView = { inView in
+                Task { @MainActor [weak self] in
+                    guard let self, self.scanGeneration == generation else { return }
+                    self.faceInView = inView
+                }
+            }
             camera.onFrame = { pixelBuffer in
                 guard let match = session.process(pixelBuffer) else { return }
                 Task { @MainActor [weak self] in self?.recognized(match, generation: generation) }
@@ -216,6 +224,7 @@ final class FaceUnlockManager: ObservableObject {
             lastScanEndedAt = Date()
         }
         session = nil
+        faceInView = false
         state = newState
         if displayAssertion != 0 {
             IOPMAssertionRelease(displayAssertion)
@@ -266,12 +275,29 @@ final class FaceScanSession: @unchecked Sendable {
     }
 
     /// Returns a match once one face has matched 3 prints in a row and (if required) blinked in the last 5 s.
+    /// Called on the camera queue when a single face appears or has been gone for a moment.
+    var onFaceInView: ((Bool) -> Void)?
+    private var lastFaceAt: TimeInterval = -1
+    private var reportedFaceInView = false
+
+    private func updateFaceInView(_ faceNow: Bool, at now: TimeInterval) {
+        if faceNow { lastFaceAt = now }
+        // A short grace period so one missed detection doesn't flicker the animation.
+        let inView = lastFaceAt >= 0 && now - lastFaceAt < 0.6
+        if inView != reportedFaceInView {
+            reportedFaceInView = inView
+            onFaceInView?(inView)
+        }
+    }
+
     func process(_ pixelBuffer: CVPixelBuffer) -> Match? {
         guard !done else { return nil }
         frame += 1
         let now = Date().timeIntervalSince(start)
         var matched: Match?
-        switch analyzer.analyze(pixelBuffer, wantPrint: frame % 3 == 0) {
+        let analysis = analyzer.analyze(pixelBuffer, wantPrint: frame % 3 == 0)
+        if case .face = analysis { updateFaceInView(true, at: now) } else { updateFaceInView(false, at: now) }
+        switch analysis {
         case .none:
             matchesInRow = 0
         case .multiple:
