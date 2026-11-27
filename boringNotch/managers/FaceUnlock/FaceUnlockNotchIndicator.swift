@@ -122,13 +122,17 @@ struct FaceUnlockNotchView: View {
     static let windowSize = CGSize(width: 320, height: 160)
     @ObservedObject var model: FaceUnlockNotchModel
 
+    /// NotchShape curves its top corners inward ("ears"), so its body is `2 * topCornerRadius` narrower
+    /// than its frame. Adding that back makes the black island exactly as wide as the real notch.
+    private static let earRadius: CGFloat = 6
+
     private var isOpen: Bool { model.phase != .hidden }
-    private var islandWidth: CGFloat { isOpen ? max(model.notchSize.width, 150) : model.notchSize.width }
+    private var islandWidth: CGFloat { model.notchSize.width + 2 * Self.earRadius }
     private var islandHeight: CGFloat { isOpen ? model.notchSize.height + 74 : model.notchSize.height }
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            NotchShape(topCornerRadius: 6, bottomCornerRadius: isOpen ? 28 : 12)
+            NotchShape(topCornerRadius: Self.earRadius, bottomCornerRadius: isOpen ? 28 : 12)
                 .fill(.black)
             FaceIDGlyph(phase: model.phase)
                 .frame(width: 46, height: 46)
