@@ -323,6 +323,7 @@ final class FaceUnlockSetupModel: ObservableObject, @unchecked Sendable {
                     guard status == errSecSuccess else {
                         throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
                     }
+                    FaceUnlockManager.shared.passwordChanged(candidate)
                     if !passwordOnly {
                         try FaceUnlockStore.save(FaceEnrollment(prints: prints, learned: [], threshold: threshold))
                     }
@@ -425,6 +426,7 @@ final class FaceUnlockSetupModel: ObservableObject, @unchecked Sendable {
     func remove() {
         FaceUnlockStore.delete()
         FaceUnlockPasswordStore.delete()
+        Task { @MainActor in FaceUnlockManager.shared.passwordChanged(nil) }
         Defaults[.faceUnlockEnabled] = false
         NotificationCenter.default.post(name: .faceUnlockEnrollmentChanged, object: nil)
         refreshEnrollment()

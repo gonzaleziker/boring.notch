@@ -47,12 +47,36 @@ final class FaceUnlockManager: ObservableObject {
     /// Prints that almost matched during the last scan; kept until we know who unlocked.
     private var pendingNearMisses: [VNFeaturePrintObservation] = []
     private var lastScanEndedAt: Date?
+    /// Read once while the user is at the desktop (where a Keychain prompt can be answered) and kept
+    /// in memory, so unlocking never waits on the Keychain from the lock screen.
+    private var cachedPassword: String?
 
     private init() {}
+
+    /// Loads the password into memory. May show a Keychain prompt, so call it while unlocked.
+    func preloadPassword() {
+        guard FaceUnlockPasswordStore.exists else {
+            cachedPassword = nil
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            let password = FaceUnlockPasswordStore.load(allowUI: true)
+            Task { @MainActor in
+                self.cachedPassword = password
+                if password == nil { logger.error("Could not read the Face Unlock password from the Keychain") }
+            }
+        }
+    }
+
+    /// Called after setup saves a new password, or with nil after a reset.
+    func passwordChanged(_ password: String?) {
+        cachedPassword = password
+    }
 
     /// Call once at launch.
     func start() {
         guard wakeObservers.isEmpty else { return }
+        if Defaults[.faceUnlockEnabled] { preloadPassword() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
             wakeObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -153,7 +177,7 @@ final class FaceUnlockManager: ObservableObject {
         }
         pendingNearMisses = []
         let current = scanGeneration
-        let password = FaceUnlockPasswordStore.load()
+        let password = cachedPassword ?? FaceUnlockPasswordStore.load()
         if password == nil { logger.error("No Face Unlock password in the Keychain") }
         Task {
             let typed = if let password { await XPCHelperClient.shared.typeLockScreenPassword(password) } else { false }

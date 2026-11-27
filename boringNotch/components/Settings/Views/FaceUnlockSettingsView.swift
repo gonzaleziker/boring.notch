@@ -167,6 +167,7 @@ struct FaceUnlockSettingsView: View {
     private func reset() {
         FaceUnlockStore.delete()
         FaceUnlockPasswordStore.delete()
+        FaceUnlockManager.shared.passwordChanged(nil)
         enabled = false
         Task { await refresh() }
     }
