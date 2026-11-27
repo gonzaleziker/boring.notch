@@ -145,6 +145,7 @@
 		6BDCA2921124DBE8FA1C0737 /* FaceUnlockManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5774C0DDB5E8557D6B361894 /* FaceUnlockManager.swift */; };
 		462D065165DE0114FFA60245 /* FaceUnlockSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E697B7C5A85BA20510F3CA18 /* FaceUnlockSetupView.swift */; };
 		420E45B9C47E3FAC8A72C05B /* FaceUnlockStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60F6E559FB3E5C3F6DE674CC /* FaceUnlockStore.swift */; };
+		AE7BD353803D3F9D17826543 /* FaceUnlockNotchIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CED8F4E9607308EA96C8BF /* FaceUnlockNotchIndicator.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -321,6 +322,7 @@
 		5774C0DDB5E8557D6B361894 /* FaceUnlockManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceUnlockManager.swift; sourceTree = "<group>"; };
 		E697B7C5A85BA20510F3CA18 /* FaceUnlockSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceUnlockSetupView.swift; sourceTree = "<group>"; };
 		60F6E559FB3E5C3F6DE674CC /* FaceUnlockStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceUnlockStore.swift; sourceTree = "<group>"; };
+		71CED8F4E9607308EA96C8BF /* FaceUnlockNotchIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceUnlockNotchIndicator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -803,6 +805,7 @@
 		F91955B3DD7D2DE4946D7771 /* FaceUnlock */ = {
 			isa = PBXGroup;
 			children = (
+				71CED8F4E9607308EA96C8BF /* FaceUnlockNotchIndicator.swift */,
 				64F9B4EC400303F798EA0A4C /* BlinkDetector.swift */,
 				0545E0E790BAE43A2AB69D6D /* FaceAnalyzer.swift */,
 				F316141E90531B9BA775A2F9 /* FaceUnlockCamera.swift */,
@@ -1106,6 +1109,7 @@
 				170DCFE0ED75C23424A96566 /* FaceAnalyzer.swift in Sources */,
 				02EFCD6BD1B5FB8F90D55BAD /* FaceUnlockCamera.swift in Sources */,
 				6BDCA2921124DBE8FA1C0737 /* FaceUnlockManager.swift in Sources */,
+				AE7BD353803D3F9D17826543 /* FaceUnlockNotchIndicator.swift in Sources */,
 				462D065165DE0114FFA60245 /* FaceUnlockSetupView.swift in Sources */,
 				420E45B9C47E3FAC8A72C05B /* FaceUnlockStore.swift in Sources */,
 				C1A6A2B02D00000100000001 /* CameraSessionEngine.swift in Sources */,

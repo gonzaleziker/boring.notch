@@ -451,6 +451,8 @@ extension Defaults.Keys {
     static let faceUnlockRequireBlink = Key<Bool>("faceUnlockRequireBlink", default: true)
     /// Seconds the camera keeps looking after the screen locks or wakes.
     static let faceUnlockScanDuration = Key<Double>("faceUnlockScanDuration", default: 30)
+    /// Face ID–style animation in the notch on the lock screen.
+    static let faceUnlockShowInNotch = Key<Bool>("faceUnlockShowInNotch", default: true)
     static let settingsIconInNotch = Key<Bool>("settingsIconInNotch", default: true)
     static let lightingEffect = Key<Bool>("lightingEffect", default: true)
     static let enableShadow = Key<Bool>("enableShadow", default: true)

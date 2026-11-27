@@ -76,6 +76,7 @@ final class FaceUnlockManager: ObservableObject {
     /// Call once at launch.
     func start() {
         guard wakeObservers.isEmpty else { return }
+        FaceUnlockNotchIndicator.shared.start()
         if Defaults[.faceUnlockEnabled] { preloadPassword() }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {

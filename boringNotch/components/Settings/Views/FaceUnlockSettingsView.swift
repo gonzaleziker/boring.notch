@@ -14,6 +14,7 @@ struct FaceUnlockSettingsView: View {
     @Default(.faceUnlockCameraID) private var cameraID
     @Default(.faceUnlockRequireBlink) private var requireBlink
     @Default(.faceUnlockScanDuration) private var scanDuration
+    @Default(.faceUnlockShowInNotch) private var showInNotch
 
     @State private var enrolledScans: Int?
     @State private var learnedScans = 0
@@ -96,6 +97,7 @@ struct FaceUnlockSettingsView: View {
                     }
                 }
                 Toggle("Require a blink", isOn: $requireBlink)
+                Toggle("Show animation in the notch", isOn: $showInNotch)
                 Picker("Keep looking for", selection: $scanDuration) {
                     Text("10 seconds").tag(10.0)
                     Text("20 seconds").tag(20.0)
