@@ -31,14 +31,25 @@ enum FaceUnlockPassword {
            (session["CGSSessionScreenIsLocked"] as? Bool) == true || (session["CGSSessionScreenIsLocked"] as? Int) == 1 {
             return "session"
         }
-        // Fallback: the lock screen is a shielding-level window owned by loginwindow.
+        // Fallback: the lock screen UI is a set of loginwindow windows above the normal levels
+        // (layers 2001 and 2004 on macOS 26). loginwindow has no such windows while unlocked.
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        let shieldLevel = Int(CGShieldingWindowLevel())
         if windows.contains(where: { ($0[kCGWindowOwnerName as String] as? String) == "loginwindow"
-            && ($0[kCGWindowLayer as String] as? Int ?? 0) >= shieldLevel }) {
+            && ($0[kCGWindowLayer as String] as? Int ?? 0) >= 2000 }) {
             return "loginwindow"
         }
         return nil
+    }
+
+    /// What the helper can see, for the log when lock detection fails.
+    static func lockDiagnostics() -> String {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let owners = Set(windows.compactMap { window -> String? in
+            guard let layer = window[kCGWindowLayer as String] as? Int, layer > 25 else { return nil }
+            return "\(window[kCGWindowOwnerName as String] as? String ?? "?")@\(layer)"
+        })
+        return "session keys: \(session?.keys.sorted().joined(separator: ",") ?? "nil"); windows: \(windows.count); high: \(owners.sorted())"
     }
 
     static func isScreenLocked() -> Bool { lockScreenEvidence() != nil }

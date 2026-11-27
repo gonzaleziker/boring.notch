@@ -186,7 +186,7 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
         Self.faceUnlockQueue.async {
             // Never type the password anywhere but the lock screen.
             guard let evidence = FaceUnlockPassword.lockScreenEvidence() else {
-                Self.faceUnlockLog.error("Refused: the screen does not look locked")
+                Self.faceUnlockLog.error("Refused: the screen does not look locked (\(FaceUnlockPassword.lockDiagnostics(), privacy: .public))")
                 reply(false)
                 return
             }
