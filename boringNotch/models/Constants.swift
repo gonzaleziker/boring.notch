@@ -443,6 +443,14 @@ extension Defaults.Keys {
     static let isMirrored = Key<Bool>("isMirrored", default: true)
     static let mirrorShape = Key<MirrorShapeEnum>("mirrorShape", default: MirrorShapeEnum.rectangle)
     static let mirrorCameraID = Key<String?>("mirrorCameraID", default: nil)
+
+    // MARK: Face Unlock
+    static let faceUnlockEnabled = Key<Bool>("faceUnlockEnabled", default: false)
+    /// nil = the system default camera.
+    static let faceUnlockCameraID = Key<String?>("faceUnlockCameraID", default: nil)
+    static let faceUnlockRequireBlink = Key<Bool>("faceUnlockRequireBlink", default: true)
+    /// Seconds the camera keeps looking after the screen locks or wakes.
+    static let faceUnlockScanDuration = Key<Double>("faceUnlockScanDuration", default: 30)
     static let settingsIconInNotch = Key<Bool>("settingsIconInNotch", default: true)
     static let lightingEffect = Key<Bool>("lightingEffect", default: true)
     static let enableShadow = Key<Bool>("enableShadow", default: true)
