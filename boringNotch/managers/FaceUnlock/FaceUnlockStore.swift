@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import Security
 import Vision
 
 struct FaceEnrollment {
@@ -97,5 +98,50 @@ enum FaceUnlockStore {
         let allowed: [AnyClass] = [NSArray.self, NSDictionary.self, NSString.self, NSNumber.self,
                                    NSValue.self, NSData.self, NSUUID.self, VNFeaturePrintObservation.self]
         return try NSKeyedUnarchiver.unarchivedObject(ofClasses: allowed, from: data) as? [VNFeaturePrintObservation]
+    }
+}
+
+/// The login password, in the user's login Keychain, readable only by Boring Notch.
+/// The sandboxed app stores it: the XPC helper has no UI session, so the Keychain refuses its writes.
+enum FaceUnlockPasswordStore {
+    private static let service = "theboringteam.boringnotch.faceunlock"
+
+    private static var baseQuery: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: NSUserName(),
+        ]
+    }
+
+    @discardableResult
+    static func save(_ password: String) -> OSStatus {
+        SecItemDelete(baseQuery as CFDictionary)
+        var item = baseQuery
+        item[kSecValueData as String] = Data(password.utf8)
+        item[kSecAttrLabel as String] = "Boring Notch Face Unlock"
+        item[kSecAttrDescription as String] = "Typed on the lock screen when Face Unlock recognizes you"
+        return SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func load() -> String? {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
+            return nil
+        }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static var exists: Bool {
+        var query = baseQuery
+        query[kSecReturnAttributes as String] = true
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func delete() {
+        SecItemDelete(baseQuery as CFDictionary)
     }
 }

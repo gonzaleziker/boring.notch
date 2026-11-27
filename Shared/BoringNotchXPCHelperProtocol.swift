@@ -61,13 +61,11 @@ final class BNLunarBrightnessEvent: NSObject, NSSecureCoding {
     func stopNotificationWatching()
     func setNotificationFilter(_ bundleIDs: [String], allApps: Bool)
 
-    // Face Unlock. The password is stored and typed by the helper only.
-    /// Verifies `password` against the current account, then stores it. Replies false if it is wrong or can't be saved.
-    func saveFaceUnlockPassword(_ password: String, with reply: @escaping (Bool) -> Void)
-    func hasFaceUnlockPassword(with reply: @escaping (Bool) -> Void)
-    func deleteFaceUnlockPassword()
-    /// Types the stored password, only while the screen is locked. Replies whether it typed.
-    func performFaceUnlock(with reply: @escaping (Bool) -> Void)
+    // Face Unlock. The app keeps the password in its Keychain; the helper checks and types it.
+    /// Verifies `password` against the current macOS account.
+    func verifyLoginPassword(_ password: String, with reply: @escaping (Bool) -> Void)
+    /// Types `password` + Return, only while the screen is locked. Replies whether it typed.
+    func typeLockScreenPassword(_ password: String, with reply: @escaping (Bool) -> Void)
 }
 
 @objc protocol BoringNotchXPCHelperDelegate {

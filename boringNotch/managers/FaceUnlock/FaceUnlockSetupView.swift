@@ -301,11 +301,15 @@ final class FaceUnlockSetupModel: ObservableObject, @unchecked Sendable {
         let prints = pendingPrints
         let threshold = pendingThreshold
         Task { @MainActor [self] in
-            // The helper checks the password against this account and keeps it in its Keychain.
-            let valid = await XPCHelperClient.shared.saveFaceUnlockPassword(candidate)
+            // The helper checks the password against this account; the app keeps it in its Keychain.
+            let valid = await XPCHelperClient.shared.verifyLoginPassword(candidate)
             var saveError: String?
             if valid {
                 do {
+                    let status = FaceUnlockPasswordStore.save(candidate)
+                    guard status == errSecSuccess else {
+                        throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+                    }
                     try FaceUnlockStore.save(FaceEnrollment(prints: prints, learned: [], threshold: threshold))
                     Defaults[.faceUnlockEnabled] = true
                     NotificationCenter.default.post(name: .faceUnlockEnrollmentChanged, object: nil)
@@ -405,7 +409,7 @@ final class FaceUnlockSetupModel: ObservableObject, @unchecked Sendable {
 
     func remove() {
         FaceUnlockStore.delete()
-        Task { await XPCHelperClient.shared.deleteFaceUnlockPassword() }
+        FaceUnlockPasswordStore.delete()
         Defaults[.faceUnlockEnabled] = false
         NotificationCenter.default.post(name: .faceUnlockEnrollmentChanged, object: nil)
         refreshEnrollment()

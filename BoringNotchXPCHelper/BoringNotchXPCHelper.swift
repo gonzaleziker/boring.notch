@@ -174,25 +174,13 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
 
     private static let faceUnlockQueue = DispatchQueue(label: "BoringNotchXPCHelper.faceUnlock")
 
-    @objc func saveFaceUnlockPassword(_ password: String, with reply: @escaping (Bool) -> Void) {
+    @objc func verifyLoginPassword(_ password: String, with reply: @escaping (Bool) -> Void) {
         Self.faceUnlockQueue.async {
-            guard !password.isEmpty, FaceUnlockPassword.verify(password) else {
-                reply(false)
-                return
-            }
-            reply(FaceUnlockPassword.save(password))
+            reply(!password.isEmpty && FaceUnlockPassword.verify(password))
         }
     }
 
-    @objc func hasFaceUnlockPassword(with reply: @escaping (Bool) -> Void) {
-        Self.faceUnlockQueue.async { reply(FaceUnlockPassword.exists()) }
-    }
-
-    @objc func deleteFaceUnlockPassword() {
-        Self.faceUnlockQueue.async { FaceUnlockPassword.delete() }
-    }
-
-    @objc func performFaceUnlock(with reply: @escaping (Bool) -> Void) {
+    @objc func typeLockScreenPassword(_ password: String, with reply: @escaping (Bool) -> Void) {
         Self.faceUnlockQueue.async {
             // Never type the password anywhere but the lock screen.
             guard FaceUnlockPassword.isScreenLocked() else {
@@ -202,10 +190,6 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
             }
             guard AXIsProcessTrusted() else {
                 NSLog("[boringNotch] Face Unlock: refused, Accessibility is not granted")
-                reply(false)
-                return
-            }
-            guard let password = FaceUnlockPassword.load() else {
                 reply(false)
                 return
             }
@@ -219,6 +203,7 @@ class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
             reply(true)
         }
     }
+
     private class KeyboardBrightnessClient {
         private static let keyboardID: UInt64 = 1
         private var clientInstance: NSObject?

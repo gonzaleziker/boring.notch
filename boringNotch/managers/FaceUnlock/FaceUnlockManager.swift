@@ -153,11 +153,13 @@ final class FaceUnlockManager: ObservableObject {
         }
         pendingNearMisses = []
         let current = scanGeneration
+        let password = FaceUnlockPasswordStore.load()
+        if password == nil { logger.error("No Face Unlock password in the Keychain") }
         Task {
-            let typed = await XPCHelperClient.shared.performFaceUnlock()
+            let typed = if let password { await XPCHelperClient.shared.typeLockScreenPassword(password) } else { false }
             guard self.scanGeneration == current, self.isLocked else { return }
             if !typed {
-                logger.error("The helper did not type the password (Accessibility off or no password saved)")
+                logger.error("The password was not typed (Accessibility off, no password saved, or not locked)")
                 self.state = .notRecognized
                 self.resetToIdle(after: 2, generation: current)
                 return

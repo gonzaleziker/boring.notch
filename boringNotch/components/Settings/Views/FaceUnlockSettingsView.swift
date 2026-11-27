@@ -154,18 +154,16 @@ struct FaceUnlockSettingsView: View {
             enrolledScans = nil
             learnedScans = 0
         }
-        hasPassword = await XPCHelperClient.shared.hasFaceUnlockPassword()
+        hasPassword = FaceUnlockPasswordStore.exists
         accessibilityGranted = await XPCHelperClient.shared.isAccessibilityAuthorized()
         if !isSetUp && enabled { enabled = false }
     }
 
     private func reset() {
         FaceUnlockStore.delete()
+        FaceUnlockPasswordStore.delete()
         enabled = false
-        Task {
-            await XPCHelperClient.shared.deleteFaceUnlockPassword()
-            await refresh()
-        }
+        Task { await refresh() }
     }
 
     private func requestCamera() {
