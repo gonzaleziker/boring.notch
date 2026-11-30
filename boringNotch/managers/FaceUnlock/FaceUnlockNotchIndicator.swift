@@ -125,7 +125,12 @@ final class FaceUnlockNotchIndicator {
             defer: false
         )
         window.ignoresMouseEvents = true
-        window.contentView = NSHostingView(rootView: FaceUnlockNotchView(model: model))
+        let hostingView = NSHostingView(rootView: FaceUnlockNotchView(model: model))
+        // The window overlaps the notch, so macOS gives it a top safe-area inset. If SwiftUI honored
+        // it, the island would be pushed down by the notch height, leaving a gap (it happened on
+        // some lid opens, when the inset was computed while the display was waking).
+        hostingView.safeAreaRegions = []
+        window.contentView = hostingView
         self.window = window
         return window
     }
@@ -146,7 +151,7 @@ final class FaceUnlockNotchIndicator {
                            width: size.width, height: size.height)
         guard window.frame != frame else { return }
         window.setFrame(frame, display: true)
-        logger.info("Island placed at \(NSStringFromRect(window.frame), privacy: .public) on screen \(NSStringFromRect(screen.frame), privacy: .public), notch \(NSStringFromSize(notch), privacy: .public)")
+        logger.notice("Island placed at \(NSStringFromRect(window.frame), privacy: .public) on screen \(NSStringFromRect(screen.frame), privacy: .public), notch \(NSStringFromSize(notch), privacy: .public)")
     }
 }
 
@@ -184,6 +189,7 @@ struct FaceUnlockNotchView: View {
         .frame(width: islandWidth, height: islandHeight)
         .opacity(isOpen ? 1 : 0)
         .frame(width: Self.windowSize.width, height: Self.windowSize.height, alignment: .top)
+        .ignoresSafeArea()
     }
 }
 
