@@ -10,15 +10,25 @@
 import AppKit
 import Combine
 import Defaults
+import os
 import SwiftUI
+
+private let logger = Logger(subsystem: "theboringteam.boringnotch", category: "FaceUnlock")
+
+/// The island's window. Never let AppKit push it down off the top edge (it does that to keep
+/// windows clear of the menu bar), or a gap opens between the notch and the island.
+final class FaceUnlockIslandWindow: BoringNotchSkyLightWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
 
 @MainActor
 final class FaceUnlockNotchIndicator {
     static let shared = FaceUnlockNotchIndicator()
 
     private let model = FaceUnlockNotchModel()
-    private var window: BoringNotchSkyLightWindow?
+    private var window: FaceUnlockIslandWindow?
     private var cancellable: AnyCancellable?
+    private var screenObservers: [NSObjectProtocol] = []
     private var hideWork: DispatchWorkItem?
 
     private init() {}
@@ -30,6 +40,23 @@ final class FaceUnlockNotchIndicator {
             .map { state, faceInView in Update(state: state, faceInView: faceInView) }
             .removeDuplicates()
             .sink { [weak self] update in self?.update(for: update.state, faceInView: update.faceInView) }
+
+        // Opening the lid wakes the display while the screen is still being reconfigured; the
+        // geometry at that moment can be stale. Re-place the island whenever the screen changes.
+        let repositionIfVisible: (Notification) -> Void = { [weak self] _ in
+            Task { @MainActor in self?.repositionIfVisible() }
+        }
+        screenObservers = [
+            NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                                   object: nil, queue: .main, using: repositionIfVisible),
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification,
+                                                              object: nil, queue: .main, using: repositionIfVisible),
+        ]
+    }
+
+    private func repositionIfVisible() {
+        guard let window, window.isVisible else { return }
+        position(window)
     }
 
     private struct Update: Equatable {
@@ -60,6 +87,10 @@ final class FaceUnlockNotchIndicator {
         if !window.isVisible {
             window.orderFrontRegardless()
             window.enableSkyLight() // above the lock screen
+            // The screen may still be settling after a wake; check the placement again shortly.
+            for delay in [0.3, 0.8, 1.6] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.repositionIfVisible() }
+            }
         }
         // Open the island a beat after the window appears, so the growth animates.
         DispatchQueue.main.async { [model] in
@@ -86,8 +117,8 @@ final class FaceUnlockNotchIndicator {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func makeWindow() -> BoringNotchSkyLightWindow {
-        let window = BoringNotchSkyLightWindow(
+    private func makeWindow() -> FaceUnlockIslandWindow {
+        let window = FaceUnlockIslandWindow(
             contentRect: NSRect(origin: .zero, size: FaceUnlockNotchView.windowSize),
             styleMask: [.borderless, .nonactivatingPanel, .utilityWindow, .hudWindow],
             backing: .buffered,
@@ -110,9 +141,12 @@ final class FaceUnlockNotchIndicator {
         model.notchSize = notch
 
         let size = FaceUnlockNotchView.windowSize
-        window.setFrame(NSRect(x: screen.frame.midX - size.width / 2,
-                               y: screen.frame.maxY - size.height,
-                               width: size.width, height: size.height), display: true)
+        let frame = NSRect(x: screen.frame.midX - size.width / 2,
+                           y: screen.frame.maxY - size.height,
+                           width: size.width, height: size.height)
+        guard window.frame != frame else { return }
+        window.setFrame(frame, display: true)
+        logger.info("Island placed at \(NSStringFromRect(window.frame), privacy: .public) on screen \(NSStringFromRect(screen.frame), privacy: .public), notch \(NSStringFromSize(notch), privacy: .public)")
     }
 }
 
