@@ -114,7 +114,23 @@ final class FaceUnlockManager: ObservableObject {
 
     private func displayWoke() {
         guard isLocked, state != .scanning, state != .recognized else { return }
-        scheduleScan(after: 0.5, reason: "display woke")
+        // Waking within the "require password after…" grace period unlocks on its own; give macOS
+        // a moment to say so before turning the camera on.
+        scheduleScan(after: 1, reason: "display woke")
+    }
+
+    /// macOS posts "screen is locked" as soon as the display sleeps, even when the password is only
+    /// required after a delay. Only scan when the display is on and the session really is locked.
+    private var shouldScanNow: Bool {
+        if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+            logger.notice("Not scanning: the display is asleep")
+            return false
+        }
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return true }
+        let flag = session["CGSSessionScreenIsLocked"]
+        let locked = (flag as? Bool) == true || (flag as? Int) == 1
+        if !locked { logger.notice("Not scanning: no password is required yet") }
+        return locked
     }
 
     // MARK: Scanning
@@ -128,7 +144,7 @@ final class FaceUnlockManager: ObservableObject {
         scanGeneration += 1
         let generation = scanGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-            guard let self, self.isLocked, self.scanGeneration == generation else { return }
+            guard let self, self.isLocked, self.scanGeneration == generation, self.shouldScanNow else { return }
             self.startScan(reason: reason)
         }
     }
