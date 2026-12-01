@@ -57,6 +57,35 @@ final class FaceUnlockNotchIndicator {
     private func repositionIfVisible() {
         guard let window, window.isVisible else { return }
         position(window)
+        correctServerPlacement(of: window)
+    }
+
+    /// AppKit can believe the window is at the top of the screen while the window server shows it
+    /// lower (seen after the Mac sleeps for a while and the lid is opened). Ask the window server
+    /// where the window really is and put it back if it was moved.
+    private func correctServerPlacement(of window: NSWindow) {
+        guard let actual = Self.serverBounds(of: window),
+              let primary = NSScreen.screens.first else { return }
+        // Window-server coordinates are top-left based, measured from the primary screen's top.
+        let expected = CGRect(x: window.frame.minX,
+                              y: primary.frame.maxY - window.frame.maxY,
+                              width: window.frame.width, height: window.frame.height)
+        // The window server reports the bounds a few points inset from the frame; only a real
+        // displacement (the island dropping below the notch) needs fixing.
+        guard abs(actual.midX - expected.midX) > 4 || abs(actual.minY - expected.minY) > 4 else { return }
+        logger.notice("Island was at \(NSStringFromRect(actual), privacy: .public) instead of \(NSStringFromRect(expected), privacy: .public); moving it back")
+        let frame = window.frame
+        window.setFrame(frame.offsetBy(dx: 0, dy: -1), display: false)
+        window.setFrame(frame, display: true)
+    }
+
+    private static func serverBounds(of window: NSWindow) -> CGRect? {
+        guard window.windowNumber > 0,
+              let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window.windowNumber))
+                as? [[String: Any]],
+              let bounds = info.first?[kCGWindowBounds as String] as? NSDictionary
+        else { return nil }
+        return CGRect(dictionaryRepresentation: bounds as CFDictionary)
     }
 
     private struct Update: Equatable {
@@ -87,8 +116,9 @@ final class FaceUnlockNotchIndicator {
         if !window.isVisible {
             window.orderFrontRegardless()
             window.enableSkyLight() // above the lock screen
+            correctServerPlacement(of: window)
             // The screen may still be settling after a wake; check the placement again shortly.
-            for delay in [0.3, 0.8, 1.6] {
+            for delay in [0.1, 0.3, 0.8, 1.6, 3.0] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.repositionIfVisible() }
             }
         }
@@ -111,6 +141,9 @@ final class FaceUnlockNotchIndicator {
                 guard let self, self.model.phase == .hidden, let window = self.window else { return }
                 window.disableSkyLight()
                 window.orderOut(nil)
+                // Start from a fresh window next time: one kept across sleep can come back misplaced.
+                window.close()
+                self.window = nil
             }
         }
         hideWork = work
